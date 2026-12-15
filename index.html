@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benner's Financial Cycle (1900–2035) — US & India Interactive Explorer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Clean light-theme scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -15%, rgba(79, 70, 229, 0.06), transparent),
+        radial-gradient(ellipse 60% 35% at 90% 5%, rgba(217, 119, 6, 0.05), transparent);
+      min-height: 100vh;
+    }
+
+    /* Crisp white elevated card surface */
+    .surface-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* SVG path draw animation */
+    @keyframes drawPath {
+      from {
+        stroke-dashoffset: var(--path-length, 4000);
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    .animate-draw {
+      stroke-dasharray: var(--path-length, 4000);
+      stroke-dashoffset: 0;
+      animation: drawPath 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Pulsing radar beacon for 2026 ("YOU ARE HERE") */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(1);
+        opacity: 0.9;
+      }
+      75% {
+        transform: scale(2.35);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(2.35);
+        opacity: 0;
+      }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Smooth entry animation for dynamic updates */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-slide {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    .chart-node {
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    .chart-node:hover .node-core {
+      transform: scale(1.18);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .node-core {
+      transition: transform 0.18s ease;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- ==================== 1. HEADER & 3-WAY MARKET TOGGLE ==================== -->
+    <header class="surface-card rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-semibold mb-2.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            1875 MARKET RHYTHM • LIVE 2026 CHECKPOINT
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            Benner's Financial Cycle <span class="text-slate-400 font-mono font-normal text-xl sm:text-2xl">(1900–2035)</span>
+          </h1>
+          <p class="text-sm text-slate-600 mt-1 max-w-2xl">
+            Samuel Benner's 1875 market rhythm mapped against US (S&amp;P 500) &amp; Indian (Sensex / Nifty 50) history
+          </p>
+        </div>
+
+        <!-- 3-Way Segmented Pill Toggle -->
+        <div class="flex flex-col items-start lg:items-end gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Market Lens</span>
+          <div id="market-toggle" class="relative inline-grid grid-cols-3 p-1 rounded-xl bg-slate-100 border border-slate-200/90 w-full sm:w-auto min-w-[330px]">
+            <div id="toggle-slider" class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-3px)] rounded-lg bg-white shadow-sm border border-slate-200/80 transition-transform duration-300 ease-out"></div>
+            <button data-market="us" class="market-btn relative z-10 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors duration-200 text-slate-600 text-center">
+              🇺🇸 US (S&amp;P 500)
+            </button>
+            <button data-market="india" class="market-btn relative z-10 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors duration-200 text-slate-600 text-center">
+              🇮🇳 India (Sensex)
+            </button>
+            <button data-market="both" class="market-btn relative z-10 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors duration-200 text-slate-900 text-center">
+              🌐 Both (Compare)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- India Pre-1978 Contextual Banner -->
+      <div id="india-era-note" class="hidden mt-4 px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm text-indigo-900 flex items-start sm:items-center gap-2.5">
+        <svg class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>
+          <strong>BSE Sensex Base Year (1978):</strong> Standardized Indian equity tracking begins in 1978–79 (base value 100). Pre-1978 nodes remain dimmed on the timeline for historical context.
+        </span>
+      </div>
+    </header>
+
+    <!-- ==================== 2. PLAIN-ENGLISH CYCLE ACTION PLAYBOOK ==================== -->
+    <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200 text-sm">🧭</span>
+            Cycle Action Playbook — When to Buy, Hold &amp; Sell
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Plain-English roadmap showing how Benner's repeating rhythm guides positioning from today through 2035.
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600 self-start sm:self-auto">
+          Current Roadmap: 2026 → 2035
+        </span>
+      </div>
+
+      <!-- 4-Step Connected Forward Roadmap (2026 -> 2035) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <!-- Step 1 -->
+        <div class="relative rounded-xl bg-amber-50/80 border border-amber-200 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white font-mono text-[11px] font-bold">1 • NOW (2026)</span>
+              <span class="text-[11px] font-bold uppercase tracking-wide text-amber-800">Sell Zone • Phase B</span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-slate-800 leading-relaxed">
+              Good time for <strong>selling &amp; profit-taking</strong>. Valuations sit in a historical peak window—trim overextended gains rather than chasing highs.
+            </p>
+          </div>
+          <div class="mt-3 pt-2 border-t border-amber-200/70 flex items-center justify-between text-[11px] font-mono font-semibold text-amber-800">
+            <span>Action: Trim / Lock Gains</span>
+            <span>→ Next: Cool</span>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="relative rounded-xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 rounded-md bg-slate-700 text-white font-mono text-[11px] font-bold">2 • 2026 → 2032</span>
+              <span class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Cooling &amp; Transition</span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+              Hold defensive cash and quality assets as post-peak markets cool, digest valuations, and consolidate over the coming years until the cycle bottoms.
+            </p>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-mono font-semibold text-slate-600">
+            <span>Action: Hold Cash / Quality</span>
+            <span>→ Next: 2032</span>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="relative rounded-xl bg-emerald-50/80 border border-emerald-200 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-mono text-[11px] font-bold">3 • 2032</span>
+              <span class="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Buy Zone • Phase C</span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-slate-800 leading-relaxed">
+              Next major <strong>Buy Window</strong>. Start accumulating undervalued equities and risk assets in <strong>2032</strong> and hold through the recovery.
+            </p>
+          </div>
+          <div class="mt-3 pt-2 border-t border-emerald-200/70 flex items-center justify-between text-[11px] font-mono font-semibold text-emerald-800">
+            <span>Action: Buy &amp; Accumulate</span>
+            <span>→ Next: 2035</span>
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="relative rounded-xl bg-rose-50/80 border border-rose-200 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white font-mono text-[11px] font-bold">4 • 2032 → 2035</span>
+              <span class="text-[11px] font-bold uppercase tracking-wide text-rose-800">Ride Up, Then Exit</span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-slate-800 leading-relaxed">
+              Hold your 2032 buys until <strong>2035</strong>, when the cycle enters the <strong>Panic Zone (Phase A)</strong>—start selling and protecting capital before turbulence.
+            </p>
+          </div>
+          <div class="mt-3 pt-2 border-t border-rose-200/70 flex items-center justify-between text-[11px] font-mono font-semibold text-rose-800">
+            <span>Action: Sell Ahead of 2035</span>
+            <span>▲ Panic Zone</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Selected-Year Narrative Strip -->
+      <div id="dynamic-playbook-strip" class="rounded-xl bg-indigo-50/75 border border-indigo-200/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Populated dynamically when any milestone is selected -->
+      </div>
+    </section>
+
+    <!-- ==================== 3. INTERACTIVE SVG WAVE CHART WITH HORIZONTAL STRIPS ==================== -->
+    <section class="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
+      <!-- Chart Controls Bar -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+        <!-- Era Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-slate-500 mr-1">Era Filter:</span>
+          <button data-era="all" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition-all">All (1904–2035)</button>
+          <button data-era="1904-1949" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all">1904–1949</button>
+          <button data-era="1950-1999" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all">1950–1999</button>
+          <button data-era="1978-2035" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all">1978–2035 (India Era)</button>
+          <button data-era="2000-2035" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all">2000–2035 (Modern)</button>
+        </div>
+
+        <!-- Tour & Stepper Controls -->
+        <div class="flex items-center gap-2 self-start lg:self-auto">
+          <button id="btn-prev" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors">
+            ← Prev
+          </button>
+          <button id="btn-tour" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all">
+            <span id="tour-icon">▶</span>
+            <span id="tour-label">Auto-Tour</span>
+          </button>
+          <button id="btn-next" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors">
+            Next →
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive SVG Wave Timeline Container -->
+      <div class="relative w-full overflow-x-auto pb-1 select-none">
+        <svg id="benner-svg" viewBox="0 0 1120 380" class="w-full min-w-[880px] h-auto block"></svg>
+
+        <!-- Floating Light-Themed Hover Tooltip -->
+        <div id="chart-tooltip" class="pointer-events-none fixed z-50 hidden max-w-xs px-3.5 py-2.5 rounded-xl bg-white/95 border border-slate-200 shadow-xl text-xs backdrop-blur-md">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="tt-year" class="font-mono font-bold text-slate-900 text-sm"></span>
+            <span id="tt-zone" class="px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+          </div>
+          <div id="tt-action" class="text-[11px] font-semibold text-indigo-700 mb-1"></div>
+          <p id="tt-summary" class="text-slate-600 leading-snug"></p>
+        </div>
+      </div>
+
+      <!-- Chart Legend -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 text-xs text-slate-600">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded-full bg-red-600"></span> Phase A: Panic</span>
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded-full bg-amber-600"></span> Phase B: Sell</span>
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded-full bg-emerald-600"></span> Phase C: Buy</span>
+          <span class="inline-flex items-center gap-1.5 font-medium text-slate-500">
+            <span class="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-emerald-500 bg-white"></span> Fit Ring:
+            <span class="text-emerald-700 font-semibold">Hit</span> /
+            <span class="text-amber-700 font-semibold">Early</span> /
+            <span class="text-rose-700 font-semibold">Miss</span>
+          </span>
+        </div>
+        <span class="text-[11px] text-slate-500">Click any node to update the Playbook &amp; Event Inspector</span>
+      </div>
+    </section>
+
+    <!-- ==================== 4. DYNAMIC EVENT INSPECTOR & REALITY-CHECK SCORECARD ==================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Event Inspector Card (7 cols) -->
+      <section id="event-inspector" class="lg:col-span-7 surface-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <!-- Populated dynamically -->
+      </section>
+
+      <!-- Reality-Check Scorecard (5 cols) -->
+      <section class="lg:col-span-5 surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-display text-lg font-bold text-slate-900">Reality-Check Scorecard</h2>
+            <p id="scorecard-scope" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[11px] font-semibold text-slate-600">1875 vs Reality</span>
+        </div>
+
+        <!-- 4 KPI Counters -->
+        <div id="scorecard-kpis" class="grid grid-cols-2 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Key Backtest Takeaways -->
+        <div id="scorecard-takeaways" class="space-y-2.5 pt-2 border-t border-slate-200 text-xs text-slate-600 leading-relaxed">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== 5. SEARCHABLE & FILTERABLE HISTORICAL TABLE ==================== -->
+    <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-lg font-bold text-slate-900">Complete Milestone Ledger (1904–2035)</h2>
+          <p class="text-xs text-slate-500">All 35 Benner milestones mapped against US and Indian equity history. Click any row to inspect.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Phase Filter Pills -->
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button data-phase="all" class="phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all">All</button>
+            <button data-phase="A" class="phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-red-700 transition-all">Panic (A)</button>
+            <button data-phase="B" class="phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-amber-700 transition-all">Sell (B)</button>
+            <button data-phase="C" class="phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-emerald-700 transition-all">Buy (C)</button>
+          </div>
+
+          <!-- Search Input -->
+          <div class="relative w-full sm:w-56">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="table-search" type="text" placeholder="Search year, AI, COVID, 1929..." class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition-all" />
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse">
+          <thead id="table-head" class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 font-bold border-b border-slate-200">
+            <!-- Populated dynamically -->
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-200/80 text-xs sm:text-[13px] bg-white">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-6">
+      Samuel Benner's 1875 Prophecies • Educational Visualization (1904–2035) • Not Investment Advice
+    </footer>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. COMPLETE 35-MILESTONE DATASET (1904–2035)
+    // =========================================================================
+    const MILESTONES = [
+      {
+        year: 1904, phase: 'C',
+        us: { event: 'Post-1903 "Rich Man\'s Panic" recovery; strong multi-year rally.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era (BSE existed since 1875 without a broad index).', fit: 'na' }
+      },
+      {
+        year: 1908, phase: 'B',
+        us: { event: 'Recovery year after Panic of 1907, not a market peak.', fit: 'miss' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1911, phase: 'A',
+        us: { event: 'Quiet market year; actual panic occurred 4 years earlier in 1907.', fit: 'miss' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1915, phase: 'C',
+        us: { event: 'Markets reopened after WWI closures and surged on industrial demand.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1918, phase: 'B',
+        us: { event: 'End of WWI; preceded the sharp 1920–1921 post-war depression.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1924, phase: 'C',
+        us: { event: 'Launch of the "Roaring Twenties" bull market.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1926, phase: 'B',
+        us: { event: 'Bull market kept climbing; actual peak arrived 3 years later in 1929.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1927, phase: 'A',
+        us: { event: 'Markets kept rallying; actual Wall Street Crash hit 2 years later in Oct 1929.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1931, phase: 'C',
+        us: { event: 'Deep in Great Depression—1 year early before the mid-1932 bottom.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1935, phase: 'B',
+        us: { event: 'Mid-recovery rally; preceded the 1937–1938 recession by 2 years.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1942, phase: 'C',
+        us: { event: 'WWII market bottom; launching pad for post-war secular bull market.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1945, phase: 'A',
+        us: { event: 'S&P 500 jumped +31% as WWII ended; sharp bear market followed in 1946.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1951, phase: 'C',
+        us: { event: 'Early stage of 1950s economic boom; strong multi-year gains.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1953, phase: 'B',
+        us: { event: 'Minor post-Korean War dip, followed by massive 1954 surge.', fit: 'miss' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1958, phase: 'C',
+        us: { event: 'End of 1957–1958 recession; strong S&P 500 rally.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1962, phase: 'B',
+        us: { event: '"Kennedy Slide" flash crash (-28% S&P 500 drop).', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1965, phase: 'A',
+        us: { event: 'S&P 500 rose +9%; bear market arrived 1 year later in 1966.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1969, phase: 'C',
+        us: { event: 'Start of 1969–1970 recession/bear market; buying into 1970 paid off.', fit: 'early' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1972, phase: 'B',
+        us: { event: 'Peak of "Nifty Fifty" bull market right before 1973–1974 oil-shock crash.', fit: 'hit' },
+        india: { event: 'Pre-Sensex era.', fit: 'na' }
+      },
+      {
+        year: 1978, phase: 'C',
+        us: { event: 'High inflation era, but stocks climbed steadily into 1980.', fit: 'hit' },
+        india: { event: 'Base year of BSE Sensex (100); buying here captured India\'s entire modern equity growth.', fit: 'hit' }
+      },
+      {
+        year: 1980, phase: 'B',
+        us: { event: 'Volcker rate hikes triggered back-to-back recessions.', fit: 'hit' },
+        india: { event: 'Sensex rallied strongly into 1981 before a 1982 settlement crisis.', fit: 'early' }
+      },
+      {
+        year: 1981, phase: 'A',
+        us: { event: 'S&P 500 fell -10% amid peak interest rates.', fit: 'hit' },
+        india: { event: 'Bullish run peaked in early 1982 before bear cartel turmoil.', fit: 'early' }
+      },
+      {
+        year: 1985, phase: 'C',
+        us: { event: 'Mid-1980s bull run (missed 1987 Black Monday dip).', fit: 'hit' },
+        india: { event: 'Early liberalization rally, though Sensex peaked in June 1986 and fell -41% by 1988.', fit: 'early' }
+      },
+      {
+        year: 1989, phase: 'B',
+        us: { event: 'Preceded 1990 recession & Gulf War dip.', fit: 'early' },
+        india: { event: 'Preceded 1990 Gulf War oil shock & 1991 BoP crisis (-39% Sensex drop).', fit: 'early' }
+      },
+      {
+        year: 1996, phase: 'C',
+        us: { event: 'Launch of the late-1990s dot-com boom.', fit: 'hit' },
+        india: { event: 'Choppy post-1994 consolidation through 1998 Asian crisis before 1999 surge.', fit: 'early' }
+      },
+      {
+        year: 1999, phase: 'A',
+        us: { event: 'S&P 500 rose +20%, then dot-com bubble burst in early 2000.', fit: 'hit' },
+        india: { event: 'IT/dot-com euphoria peaked in Feb 2000 (5,934) before a -56% crash.', fit: 'hit' }
+      },
+      {
+        year: 2005, phase: 'C',
+        us: { event: 'Mid-cycle housing boom; solid gains into 2007 peak.', fit: 'hit' },
+        india: { event: 'Mid-stage of 2003–2007 infrastructure boom; Sensex more than tripled.', fit: 'hit' }
+      },
+      {
+        year: 2007, phase: 'B',
+        us: { event: 'S&P 500 peaked Oct 2007 before crashing -57% in 2008 GFC.', fit: 'hit' },
+        india: { event: 'Sensex peaked Jan 2008 (20,873) before plunging -61% in GFC.', fit: 'hit' }
+      },
+      {
+        year: 2012, phase: 'C',
+        us: { event: 'Eurozone debt fears faded; kicked off a decade-long bull market.', fit: 'hit' },
+        india: { event: 'Followed 2011 slowdown; caught the multi-year rally into 2014–2015.', fit: 'hit' }
+      },
+      {
+        year: 2016, phase: 'B',
+        us: { event: 'Markets did not crash; selling missed a +113% rally through 2023.', fit: 'miss' },
+        india: { event: 'Brief Nov 2016 demonetization dip, but selling missed a huge multi-year bull run.', fit: 'miss' }
+      },
+      {
+        year: 2019, phase: 'A',
+        us: { event: 'S&P 500 surged +29%; COVID-19 crash hit 1 year later in spring 2020 (-34%).', fit: 'early' },
+        india: { event: 'Markets held up in 2019; COVID-19 crash hit March 2020 (-38%).', fit: 'early' }
+      },
+      {
+        year: 2023, phase: 'C',
+        us: { event: 'Followed 2022 bear market; S&P 500 jumped +24% as AI bull run launched.', fit: 'hit' },
+        india: { event: 'Strong domestic SIP inflows launched sharp rally across Nifty, Midcaps & Smallcaps.', fit: 'hit' }
+      },
+      {
+        year: 2026, phase: 'B', isCurrent: true,
+        us: { event: 'S&P 500 hit record 7,818.93 in Oct 2026 on AI boom before pulling back ~10.7% into Dec amid 3.8% PCE inflation & rate headwinds.', fit: 'testing' },
+        india: { event: 'Sensex (~84,800) & Nifty 50 (~26,000) hovering near highs in Dec 2026 amid FII selling & profit booking.', fit: 'testing' }
+      },
+      {
+        year: 2032, phase: 'C', isFuture: true,
+        us: { event: 'Projected end of multi-year cooling period; next scheduled major buying window.', fit: 'upcoming' },
+        india: { event: 'Projected next major accumulation trough before the mid-2030s expansion.', fit: 'upcoming' }
+      },
+      {
+        year: 2035, phase: 'A', isFuture: true,
+        us: { event: 'Next scheduled Phase A market panic / crash window.', fit: 'upcoming' },
+        india: { event: 'Next scheduled global liquidity stress / panic window.', fit: 'upcoming' }
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PHASE CONFIGURATION
+    // =========================================================================
+    const state = {
+      market: 'both',      // 'us' | 'india' | 'both'
+      era: 'all',          // 'all' | '1904-1949' | '1950-1999' | '1978-2035' | '2000-2035'
+      phaseFilter: 'all',  // 'all' | 'A' | 'B' | 'C'
+      selectedYear: 2026,
+      searchQuery: '',
+      tourActive: false,
+      tourTimer: null
+    };
+
+    const PHASE_CONFIG = {
+      A: {
+        y: 80,
+        hex: '#DC2626',
+        stripLabel: 'Panic Zone (Phase A)',
+        shortAction: 'Avoid / Protect Capital',
+        pillClass: 'bg-red-50 text-red-700 border-red-200',
+        verbPhrase: 'protecting capital & staying defensive',
+        nextTargetVerb: 'stay defensive'
+      },
+      B: {
+        y: 177,
+        hex: '#D97706',
+        stripLabel: 'Sell Zone (Phase B)',
+        shortAction: 'Sell / Take Profits',
+        pillClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        verbPhrase: 'selling & locking in profits',
+        nextTargetVerb: 'start selling / taking profits'
+      },
+      C: {
+        y: 282,
+        hex: '#059669',
+        stripLabel: 'Buy Zone (Phase C)',
+        shortAction: 'Buy / Accumulate',
+        pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        verbPhrase: 'buying & accumulating',
+        nextTargetVerb: 'buy & hold'
+      }
+    };
+
+    const FIT_META = {
+      hit:      { label: 'Exact Hit',       ring: '#059669', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold' },
+      early:    { label: '1–2 Yrs Early',   ring: '#D97706', badge: 'bg-amber-50 text-amber-800 border-amber-200 font-semibold' },
+      miss:     { label: 'Miss',            ring: '#DC2626', badge: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold' },
+      testing:  { label: 'Testing Now',     ring: '#4F46E5', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 font-bold' },
+      upcoming: { label: 'Upcoming',        ring: '#6366F1', badge: 'bg-slate-100 text-slate-700 border-slate-300 font-semibold' },
+      na:       { label: 'Pre-Sensex Era',  ring: '#94A3B8', badge: 'bg-slate-100 text-slate-500 border-slate-200' }
+    };
+
+    function getCompositeFit(m) {
+      if (state.market === 'us') return m.us.fit;
+      if (state.market === 'india') return m.india.fit;
+      // Both mode: prioritize hit > early > testing/upcoming > miss
+      const order = ['hit', 'early', 'testing', 'upcoming', 'miss', 'na'];
+      return order.indexOf(m.us.fit) <= order.indexOf(m.india.fit) ? m.us.fit : m.india.fit;
+    }
+
+    function getFilteredChartMilestones() {
+      return MILESTONES.filter(m => {
+        if (state.era === '1904-1949') return m.year <= 1949;
+        if (state.era === '1950-1999') return m.year >= 1950 && m.year <= 1999;
+        if (state.era === '1978-2035') return m.year >= 1978;
+        if (state.era === '2000-2035') return m.year >= 2000;
+        return true;
+      });
+    }
+
+    // =========================================================================
+    // 3. DYNAMIC SELECTED-YEAR PLAYBOOK NARRATIVE GENERATOR
+    // =========================================================================
+    function renderDynamicPlaybook() {
+      const strip = document.getElementById('dynamic-playbook-strip');
+      const idx = MILESTONES.findIndex(m => m.year === state.selectedYear);
+      const curr = MILESTONES[idx];
+      const next1 = MILESTONES[idx + 1] || null;
+      const next2 = MILESTONES[idx + 2] || null;
+
+      const tense = curr.year < 2026 ? 'was' : 'is';
+      const zoneName = PHASE_CONFIG[curr.phase].stripLabel;
+      const primaryAction = PHASE_CONFIG[curr.phase].verbPhrase;
+
+      let narrative = `📍 Standing in <strong>${curr.year} (${zoneName})</strong>: This time ${tense} good for <strong>${primaryAction}</strong>`;
+
+      if (next1 && next2) {
+        const next1Action = PHASE_CONFIG[next1.phase].nextTargetVerb;
+        const next2Zone = PHASE_CONFIG[next2.phase].stripLabel;
+        narrative += ` until <strong>${next1.year}</strong> (${PHASE_CONFIG[next1.phase].stripLabel}), then <strong>${next1Action}</strong> until <strong>${next2.year}</strong> (${next2Zone}).`;
+      } else if (next1) {
+        const next1Action = PHASE_CONFIG[next1.phase].nextTargetVerb;
+        narrative += ` until <strong>${next1.year}</strong> (${PHASE_CONFIG[next1.phase].stripLabel}), then <strong>${next1Action}</strong> ahead of peak turbulence.`;
+      } else {
+        narrative += `—marking the scheduled peak turbulence window at the end of the current 1875 chart projection.`;
+      }
+
+      strip.innerHTML = `
+        <div class="animate-fade-slide text-xs sm:text-[13px] text-slate-800 leading-relaxed">
+          <span class="inline-block mr-2 px-2 py-0.5 rounded bg-indigo-600 text-white font-mono text-[10px] font-bold uppercase tracking-wider align-middle">Selected Year Playbook</span>
+          ${narrative}
+        </div>
+        <div class="shrink-0 flex items-center gap-1.5 text-[11px] font-mono text-indigo-700 font-semibold">
+          <span>${idx + 1} / ${MILESTONES.length}</span>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. RENDER SVG WAVE CHART WITH 3 HORIZONTAL COLORED PHASE STRIPS
+    // =========================================================================
+    function renderChart(animateDraw = false) {
+      const svg = document.getElementById('benner-svg');
+      const items = getFilteredChartMilestones();
+
+      // Fixed viewBox="0 0 1120 380" with plot area x = 40 to x = 1090
+      const plotLeft = 40;
+      const plotRight = 1090;
+      const nodePadX = 36;
+      const usableWidth = (plotRight - plotLeft) - nodePadX * 2;
+      const stepX = items.length > 1 ? usableWidth / (items.length - 1) : 0;
+
+      const points = items.map((m, i) => ({
+        ...m,
+        x: plotLeft + nodePadX + i * stepX,
+        y: PHASE_CONFIG[m.phase].y
+      }));
+
+      // Smooth cubic Bezier spline generator
+      function buildSmoothSpline(pts) {
+        if (pts.length === 0) return '';
+        if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i];
+          const p1 = pts[i + 1];
+          const cpx = (p0.x + p1.x) / 2;
+          d += ` C ${cpx} ${p0.y}, ${cpx} ${p1.y}, ${p1.x} ${p1.y}`;
+        }
+        return d;
+      }
+
+      const splitIdx = points.findIndex(p => p.year === 2026);
+      const histPoints = splitIdx !== -1 ? points.slice(0, splitIdx + 1) : points.filter(p => !p.isFuture);
+      const futPoints = splitIdx !== -1 ? points.slice(splitIdx) : [];
+
+      let html = `
+        <defs>
+          <filter id="activeGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.25" />
+          </filter>
+        </defs>
+
+        <!-- ==================== THREE HORIZONTAL COLORED PHASE STRIPS ==================== -->
+        <!-- 1. Top Strip (y = 34 to 126): PANIC ZONE (Phase A) -->
+        <rect x="40" y="34" width="1050" height="92" rx="8" fill="#FEE2E2" fill-opacity="0.70" />
+        <line x1="40" y1="34" x2="1090" y2="34" stroke="#FCA5A5" stroke-width="1.2" stroke-dasharray="5 5" />
+        <line x1="40" y1="126" x2="1090" y2="126" stroke="#FCA5A5" stroke-width="1.2" stroke-dasharray="5 5" />
+        <g transform="translate(52, 42)">
+          <rect x="0" y="0" width="298" height="20" rx="10" fill="#FFFFFF" fill-opacity="0.92" stroke="#FCA5A5" stroke-width="1" />
+          <text x="10" y="13.5" fill="#B91C1C" font-size="10" font-weight="800" font-family="Inter, sans-serif" letter-spacing="0.4">
+            ▲ PHASE A: PANIC / CRASH ZONE (AVOID / PROTECT)
+          </text>
+        </g>
+
+        <!-- 2. Middle Strip (y = 126 to 228): SELL ZONE (Phase B) -->
+        <rect x="40" y="126" width="1050" height="102" fill="#FEF3C7" fill-opacity="0.75" />
+        <line x1="40" y1="228" x2="1090" y2="228" stroke="#FCD34D" stroke-width="1.2" stroke-dasharray="5 5" />
+        <g transform="translate(52, 134)">
+          <rect x="0" y="0" width="318" height="20" rx="10" fill="#FFFFFF" fill-opacity="0.92" stroke="#FCD34D" stroke-width="1" />
+          <text x="10" y="13.5" fill="#B45309" font-size="10" font-weight="800" font-family="Inter, sans-serif" letter-spacing="0.4">
+            ● PHASE B: GOOD TIMES — SELL / PROFIT-TAKING ZONE
+          </text>
+        </g>
+
+        <!-- 3. Bottom Strip (y = 228 to 334): BUY ZONE (Phase C) -->
+        <rect x="40" y="228" width="1050" height="106" rx="8" fill="#DCFCE7" fill-opacity="0.75" />
+        <line x1="40" y1="334" x2="1090" y2="334" stroke="#86EFAC" stroke-width="1.4" />
+        <g transform="translate(52, 236)">
+          <rect x="0" y="0" width="308" height="20" rx="10" fill="#FFFFFF" fill-opacity="0.92" stroke="#86EFAC" stroke-width="1" />
+          <text x="10" y="13.5" fill="#047857" font-size="10" font-weight="800" font-family="Inter, sans-serif" letter-spacing="0.4">
+            ▼ PHASE C: HARD TIMES — BUY / ACCUMULATE ZONE
+          </text>
+        </g>
+      `;
+
+      // India 1978 Sensex Base Year Marker
+      const p1978 = points.find(p => p.year === 1978);
+      if (p1978 && (state.market === 'india' || state.market === 'both')) {
+        html += `
+          <line x1="${p1978.x}" y1="24" x2="${p1978.x}" y2="342" stroke="#4F46E5" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 4" />
+          <rect x="${p1978.x - 56}" y="8" width="112" height="18" rx="9" fill="#EEF2FF" stroke="#818CF8" stroke-width="1" />
+          <text x="${p1978.x}" y="20" text-anchor="middle" fill="#3730A3" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">
+            🇮🇳 Sensex Base 1978
+          </text>
+        `;
+      }
+
+      // Historical Wave Spline (Solid Dark Slate #334155, 3px)
+      if (histPoints.length > 1) {
+        html += `
+          <path id="hist-wave-path" d="${buildSmoothSpline(histPoints)}" fill="none" stroke="#334155"
+                stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      }
+
+      // Future Projection Wave Spline (Dashed Indigo #4F46E5, 2.5px)
+      if (futPoints.length > 1) {
+        html += `
+          <path d="${buildSmoothSpline(futPoints)}" fill="none" stroke="#4F46E5"
+                stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" />
+        `;
+      }
+
+      // Interactive Milestone Nodes
+      points.forEach((p, idx) => {
+        const cfg = PHASE_CONFIG[p.phase];
+        const isSelected = p.year === state.selectedYear;
+        const isDimmed = state.market === 'india' && p.year < 1978;
+        const fitKey = getCompositeFit(p);
+        const fitRingColor = FIT_META[fitKey].ring;
+
+        // Smart label placement to avoid crowding adjacent years (e.g., 1926/1927, 1980/1981)
+        let labelY = p.phase === 'A' ? p.y - 16 : p.phase === 'C' ? p.y + 23 : (idx % 2 === 0 ? p.y - 16 : p.y + 23);
+        if (p.year === 1926 || p.year === 1980) labelY = p.y - 16;
+        if (p.year === 1927 || p.year === 1981) labelY = p.y + 23;
+
+        html += `
+          <g class="chart-node" data-year="${p.year}" style="opacity: ${isDimmed ? 0.32 : 1};">
+            ${p.isCurrent ? `
+              <!-- Pulsing Radar Ring for 2026 -->
+              <circle cx="${p.x}" cy="${p.y}" r="12" fill="none" stroke="#4F46E5" stroke-width="2.2" class="pulse-ring" />
+              <!-- Floating 2026 YOU ARE HERE Badge -->
+              <g transform="translate(${p.x - 58}, ${p.y - 44})">
+                <rect x="0" y="0" width="116" height="20" rx="10" fill="#4F46E5" filter="url(#activeGlow)" />
+                <text x="58" y="13.5" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800" font-family="JetBrains Mono, monospace">
+                  2026 • YOU ARE HERE
+                </text>
+              </g>
+            ` : ''}
+
+            ${isSelected ? `
+              <circle cx="${p.x}" cy="${p.y}" r="13.5" fill="#FFFFFF" fill-opacity="0.85" stroke="#0F172A" stroke-width="2.2" filter="url(#activeGlow)" />
+            ` : ''}
+
+            <!-- Generous Touch/Click Target -->
+            <circle cx="${p.x}" cy="${p.y}" r="18" fill="transparent" />
+
+            <!-- Outer White Ring + Market Fit Status Ring -->
+            <circle cx="${p.x}" cy="${p.y}" r="${isSelected ? 8.5 : 7}" fill="#FFFFFF" stroke="${fitRingColor}" stroke-width="2" />
+
+            <!-- Node Core -->
+            <circle class="node-core" cx="${p.x}" cy="${p.y}" r="${isSelected ? 5.5 : 4.5}"
+                    fill="${p.isFuture ? '#FFFFFF' : cfg.hex}"
+                    stroke="${cfg.hex}" stroke-width="2" />
+
+            <!-- Year Label -->
+            <text x="${p.x}" y="${labelY}" text-anchor="middle"
+                  fill="${isSelected ? '#0F172A' : '#334155'}"
+                  font-size="${isSelected || p.isCurrent ? '11' : '9.5'}"
+                  font-weight="${isSelected || p.isCurrent ? '800' : '600'}"
+                  font-family="JetBrains Mono, monospace">
+              ${p.year}
+            </text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+
+      if (animateDraw) {
+        const pathEl = document.getElementById('hist-wave-path');
+        if (pathEl) {
+          const len = pathEl.getTotalLength();
+          pathEl.style.setProperty('--path-length', len);
+          pathEl.classList.add('animate-draw');
+        }
+      }
+
+      // Hover Tooltip & Click Listeners
+      const tooltip = document.getElementById('chart-tooltip');
+      svg.querySelectorAll('.chart-node').forEach(node => {
+        const yr = Number(node.getAttribute('data-year'));
+        const m = MILESTONES.find(item => item.year === yr);
+
+        node.addEventListener('click', () => {
+          stopTour();
+          selectMilestone(yr);
+        });
+
+        node.addEventListener('mouseenter', () => {
+          const cfg = PHASE_CONFIG[m.phase];
+          document.getElementById('tt-year').textContent = m.year;
+          const zoneEl = document.getElementById('tt-zone');
+          zoneEl.textContent = cfg.stripLabel;
+          zoneEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border ${cfg.pillClass}`;
+          document.getElementById('tt-action').textContent = `Action: ${cfg.shortAction}`;
+          document.getElementById('tt-summary').textContent =
+            state.market === 'india' ? m.india.event : m.us.event;
+          tooltip.classList.remove('hidden');
+        });
+
+        node.addEventListener('mousemove', (e) => {
+          let left = e.clientX + 14;
+          let top = e.clientY + 14;
+          if (left + 275 > window.innerWidth) left = e.clientX - 285;
+          if (top + 115 > window.innerHeight) top = e.clientY - 115;
+          tooltip.style.left = `${left}px`;
+          tooltip.style.top = `${top}px`;
+        });
+
+        node.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+      });
+    }
+
+    // =========================================================================
+    // 5. RENDER DYNAMIC EVENT INSPECTOR CARD
+    // =========================================================================
+    function renderInspector() {
+      const container = document.getElementById('event-inspector');
+      const m = MILESTONES.find(item => item.year === state.selectedYear) || MILESTONES[MILESTONES.length - 3];
+      const cfg = PHASE_CONFIG[m.phase];
+
+      const renderMarketBox = (title, flag, data) => {
+        const fit = FIT_META[data.fit];
+        return `
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <span>${flag}</span> ${title}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] border ${fit.badge}">
+                ${fit.label}
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${data.event}</p>
+          </div>
+        `;
+      };
+
+      let marketBoxesHTML = '';
+      if (state.market === 'us') {
+        marketBoxesHTML = renderMarketBox('US Market (S&P 500)', '🇺🇸', m.us);
+      } else if (state.market === 'india') {
+        marketBoxesHTML = renderMarketBox('Indian Market (Sensex / Nifty 50)', '🇮🇳', m.india);
+      } else {
+        marketBoxesHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            ${renderMarketBox('US Market (S&P 500)', '🇺🇸', m.us)}
+            ${renderMarketBox('Indian Market (Sensex / Nifty 50)', '🇮🇳', m.india)}
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="animate-fade-slide space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="font-mono text-2xl sm:text-3xl font-extrabold text-slate-900">${m.year}</span>
+              <span class="px-3 py-1 rounded-full text-xs font-bold border ${cfg.pillClass}">
+                ${cfg.stripLabel}
+              </span>
+              ${m.isCurrent ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-indigo-600 text-white">LIVE 2026</span>' : ''}
+            </div>
+            <div class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+              Playbook: ${cfg.shortAction}
+            </div>
+          </div>
+          ${marketBoxesHTML}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. RENDER REALITY-CHECK SCORECARD
+    // =========================================================================
+    function renderScorecard() {
+      const kpisEl = document.getElementById('scorecard-kpis');
+      const takeawaysEl = document.getElementById('scorecard-takeaways');
+      const scopeEl = document.getElementById('scorecard-scope');
+
+      const evaluate = (key) => {
+        let hits = 0, early = 0, misses = 0, total = 0;
+        MILESTONES.forEach(m => {
+          const f = m[key].fit;
+          if (['na', 'testing', 'upcoming'].includes(f)) return;
+          total++;
+          if (f === 'hit') hits++;
+          else if (f === 'early') early++;
+          else if (f === 'miss') misses++;
+        });
+        const bufferAcc = total ? Math.round(((hits + early) / total) * 100) : 0;
+        return { hits, early, misses, total, bufferAcc };
+      };
+
+      const us = evaluate('us');
+      const ind = evaluate('india');
+
+      let stats = us;
+      if (state.market === 'us') {
+        scopeEl.textContent = `US S&P 500 • ${us.total} Evaluated Milestones (1904–2023)`;
+      } else if (state.market === 'india') {
+        stats = ind;
+        scopeEl.textContent = `India Sensex/Nifty • ${ind.total} Evaluated Milestones (1978–2023)`;
+      } else {
+        const total = us.total + ind.total;
+        const hits = us.hits + ind.hits;
+        const early = us.early + ind.early;
+        const misses = us.misses + ind.misses;
+        stats = { hits, early, misses, total, bufferAcc: Math.round(((hits + early) / total) * 100) };
+        scopeEl.textContent = `Combined US (${us.total}) & India (${ind.total}) Evaluated`;
+      }
+
+      kpisEl.innerHTML = `
+        <div class="rounded-xl bg-emerald-50/75 border border-emerald-200 p-3">
+          <div class="text-[11px] font-bold text-emerald-800 uppercase">Exact Hits</div>
+          <div class="font-mono text-2xl font-extrabold text-slate-900 mt-0.5">${stats.hits} <span class="text-xs font-normal text-emerald-700">/ ${stats.total}</span></div>
+        </div>
+        <div class="rounded-xl bg-amber-50/75 border border-amber-200 p-3">
+          <div class="text-[11px] font-bold text-amber-800 uppercase">1–2 Yrs Early</div>
+          <div class="font-mono text-2xl font-extrabold text-slate-900 mt-0.5">${stats.early} <span class="text-xs font-normal text-amber-700">/ ${stats.total}</span></div>
+        </div>
+        <div class="rounded-xl bg-rose-50/75 border border-rose-200 p-3">
+          <div class="text-[11px] font-bold text-rose-800 uppercase">Clear Misses</div>
+          <div class="font-mono text-2xl font-extrabold text-slate-900 mt-0.5">${stats.misses} <span class="text-xs font-normal text-rose-700">/ ${stats.total}</span></div>
+        </div>
+        <div class="rounded-xl bg-indigo-50/75 border border-indigo-200 p-3">
+          <div class="text-[11px] font-bold text-indigo-800 uppercase">1–2 Yr Buffer Rate</div>
+          <div class="font-mono text-2xl font-extrabold text-indigo-700 mt-0.5">${stats.bufferAcc}%</div>
+        </div>
+      `;
+
+      const usNote = `<p><strong class="text-slate-900">🇺🇸 US Backtest (1928–2025):</strong> Buy-and-Hold returned <strong class="font-mono text-slate-900">6.27%/yr</strong> vs. <strong class="font-mono text-slate-900">4.19%/yr</strong> for Benner timing. Panic years often end positive before crashes arrive 1–2 years later.</p>`;
+      const indNote = `<p><strong class="text-slate-900">🇮🇳 India Reality Check:</strong> Global liquidity crashes (2000, 2008, 2020) align closely, while domestic shocks (1992 Harshad Mehta scam) were missed and steady SIP inflows heavily penalize sitting in cash.</p>`;
+
+      takeawaysEl.innerHTML = state.market === 'us' ? usNote : state.market === 'india' ? indNote : usNote + indNote;
+    }
+
+    // =========================================================================
+    // 7. RENDER SEARCHABLE & FILTERABLE HISTORICAL TABLE
+    // =========================================================================
+    function renderTable() {
+      const thead = document.getElementById('table-head');
+      const tbody = document.getElementById('table-body');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      if (state.market === 'both') {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">Year</th>
+            <th class="px-4 py-3">Colored Zone</th>
+            <th class="px-4 py-3">Plain-English Action</th>
+            <th class="px-4 py-3">🇺🇸 US Event &amp; Fit</th>
+            <th class="px-4 py-3">🇮🇳 India Event &amp; Fit</th>
+          </tr>
+        `;
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">Year</th>
+            <th class="px-4 py-3">Colored Zone</th>
+            <th class="px-4 py-3">Plain-English Action</th>
+            <th class="px-4 py-3">${state.market === 'us' ? '🇺🇸 US Event' : '🇮🇳 India Event'}</th>
+            <th class="px-4 py-3 text-right">Fit</th>
+          </tr>
+        `;
+      }
+
+      const rows = MILESTONES.filter(m => {
+        if (state.phaseFilter !== 'all' && m.phase !== state.phaseFilter) return false;
+        if (!q) return true;
+        return (
+          String(m.year).includes(q) ||
+          PHASE_CONFIG[m.phase].stripLabel.toLowerCase().includes(q) ||
+          PHASE_CONFIG[m.phase].shortAction.toLowerCase().includes(q) ||
+          m.us.event.toLowerCase().includes(q) ||
+          m.india.event.toLowerCase().includes(q)
+        );
+      });
+
+      tbody.innerHTML = rows.map(m => {
+        const cfg = PHASE_CONFIG[m.phase];
+        const isSelected = m.year === state.selectedYear;
+        const isDimmed = state.market === 'india' && m.year < 1978;
+        const rowClass = `cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/90' : 'hover:bg-slate-50'} ${isDimmed ? 'opacity-50' : ''}`;
+
+        if (state.market === 'both') {
+          const usFit = FIT_META[m.us.fit];
+          const inFit = FIT_META[m.india.fit];
+          return `
+            <tr data-year="${m.year}" class="${rowClass}">
+              <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${m.year}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${cfg.pillClass}">${cfg.stripLabel}</span>
+              </td>
+              <td class="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">${cfg.shortAction}</td>
+              <td class="px-4 py-3 text-slate-700">
+                <span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] border ${usFit.badge}">${usFit.label}</span>
+                ${m.us.event}
+              </td>
+              <td class="px-4 py-3 text-slate-700">
+                <span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] border ${inFit.badge}">${inFit.label}</span>
+                ${m.india.event}
+              </td>
+            </tr>
+          `;
+        } else {
+          const data = m[state.market];
+          const fit = FIT_META[data.fit];
+          return `
+            <tr data-year="${m.year}" class="${rowClass}">
+              <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${m.year}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${cfg.pillClass}">${cfg.stripLabel}</span>
+              </td>
+              <td class="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">${cfg.shortAction}</td>
+              <td class="px-4 py-3 text-slate-700">${data.event}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] border ${fit.badge}">${fit.label}</span>
+              </td>
+            </tr>
+          `;
+        }
+      }).join('');
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', () => {
+          stopTour();
+          const yr = Number(tr.getAttribute('data-year'));
+          if (state.era !== 'all') setEra('all');
+          selectMilestone(yr);
+          document.getElementById('event-inspector').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. INTERACTION & NAVIGATION CONTROLS
+    // =========================================================================
+    function selectMilestone(year) {
+      state.selectedYear = year;
+      renderDynamicPlaybook();
+      renderChart(false);
+      renderInspector();
+      renderTable();
+    }
+
+    function setMarket(market) {
+      state.market = market;
+      const slider = document.getElementById('toggle-slider');
+      const idx = market === 'us' ? 0 : market === 'india' ? 1 : 2;
+      slider.style.transform = `translateX(${idx * 100}%)`;
+
+      document.querySelectorAll('.market-btn').forEach(btn => {
+        const active = btn.getAttribute('data-market') === market;
+        btn.classList.toggle('text-slate-900', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      document.getElementById('india-era-note').classList.toggle('hidden', market !== 'india');
+
+      renderChart(false);
+      renderInspector();
+      renderScorecard();
+      renderTable();
+    }
+
+    function setEra(era) {
+      state.era = era;
+      document.querySelectorAll('.era-btn').forEach(btn => {
+        const active = btn.getAttribute('data-era') === era;
+        btn.className = active
+          ? 'era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition-all'
+          : 'era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all';
+      });
+
+      const visible = getFilteredChartMilestones();
+      if (!visible.some(m => m.year === state.selectedYear) && visible.length > 0) {
+        state.selectedYear = visible[visible.length - 1].year;
+      }
+      renderDynamicPlaybook();
+      renderChart(true);
+      renderInspector();
+    }
+
+    function stepMilestone(dir) {
+      const items = getFilteredChartMilestones();
+      const idx = items.findIndex(m => m.year === state.selectedYear);
+      const nextIdx = (idx + dir + items.length) % items.length;
+      selectMilestone(items[nextIdx].year);
+    }
+
+    function toggleTour() {
+      if (state.tourActive) {
+        stopTour();
+      } else {
+        state.tourActive = true;
+        document.getElementById('tour-icon').textContent = '⏸';
+        document.getElementById('tour-label').textContent = 'Pause Tour';
+        stepMilestone(1);
+        state.tourTimer = setInterval(() => stepMilestone(1), 2800);
+      }
+    }
+
+    function stopTour() {
+      if (!state.tourActive) return;
+      state.tourActive = false;
+      clearInterval(state.tourTimer);
+      document.getElementById('tour-icon').textContent = '▶';
+      document.getElementById('tour-label').textContent = 'Auto-Tour';
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.market-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMarket(btn.getAttribute('data-market')));
+      });
+
+      document.querySelectorAll('.era-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopTour();
+          setEra(btn.getAttribute('data-era'));
+        });
+      });
+
+      document.querySelectorAll('.phase-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.phaseFilter = btn.getAttribute('data-phase');
+          document.querySelectorAll('.phase-filter-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all'
+              : 'phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+          });
+          renderTable();
+        });
+      });
+
+      document.getElementById('btn-prev').addEventListener('click', () => { stopTour(); stepMilestone(-1); });
+      document.getElementById('btn-next').addEventListener('click', () => { stopTour(); stepMilestone(1); });
+      document.getElementById('btn-tour').addEventListener('click', toggleTour);
+
+      document.getElementById('table-search').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderTable();
+      });
+
+      // Boot with default 2026 checkpoint & Both markets active
+      setMarket('both');
+      renderDynamicPlaybook();
+      renderChart(true);
+    });
+  </script>
+</body>
+</html>
