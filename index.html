@@ -420,6 +420,7 @@ button:active{transform:translateY(1px)}
         <div>
           <h2 class="font-display text-lg font-bold text-slate-900">Complete Milestone Ledger (1904–2035)</h2>
           <p class="text-xs text-slate-500">All 35 Benner milestones mapped against US and Indian equity history. Click any row to inspect.</p>
+          <p id="ledger-result-count" class="text-[11px] font-semibold text-slate-500 mt-1" aria-live="polite">Showing 35 of 35 milestones</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -701,11 +702,13 @@ button:active{transform:translateY(1px)}
 
     function getFilteredChartMilestones() {
       return MILESTONES.filter(m => {
-        if (state.era === '1904-1949') return m.year <= 1949;
-        if (state.era === '1950-1999') return m.year >= 1950 && m.year <= 1999;
-        if (state.era === '1978-2035') return m.year >= 1978;
-        if (state.era === '2000-2035') return m.year >= 2000;
-        return true;
+        let eraMatch = true;
+        if (state.era === '1904-1949') eraMatch = m.year <= 1949;
+        else if (state.era === '1950-1999') eraMatch = m.year >= 1950 && m.year <= 1999;
+        else if (state.era === '1978-2035') eraMatch = m.year >= 1978;
+        else if (state.era === '2000-2035') eraMatch = m.year >= 2000;
+        const phaseMatch = state.phaseFilter === 'all' || m.phase === state.phaseFilter;
+        return eraMatch && phaseMatch;
       });
     }
 
@@ -1123,6 +1126,9 @@ button:active{transform:translateY(1px)}
         );
       });
 
+      const countLabel = document.getElementById('ledger-result-count');
+      if (countLabel) countLabel.textContent = 'Showing ' + rows.length + ' of ' + MILESTONES.length + ' milestones';
+
       tbody.innerHTML = rows.map(m => {
         const cfg = PHASE_CONFIG[m.phase];
         const isSelected = m.year === state.selectedYear;
@@ -1223,7 +1229,7 @@ button:active{transform:translateY(1px)}
 
       const visible = getFilteredChartMilestones();
       if (!visible.some(m => m.year === state.selectedYear) && visible.length > 0) {
-        state.selectedYear = visible[visible.length - 1].year;
+        state.selectedYear = visible[0].year;
       }
       const jump = document.getElementById('milestone-jump');
       if (jump) jump.value = String(state.selectedYear);
@@ -1277,13 +1283,22 @@ button:active{transform:translateY(1px)}
 
       document.querySelectorAll('.phase-filter-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          stopTour();
           state.phaseFilter = btn.getAttribute('data-phase');
           document.querySelectorAll('.phase-filter-btn').forEach(b => {
             const active = b === btn;
             b.className = active
               ? 'phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all'
               : 'phase-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+            b.setAttribute('aria-pressed', String(active));
           });
+          const visible = getFilteredChartMilestones();
+          if (visible.length && !visible.some(m => m.year === state.selectedYear)) state.selectedYear = visible[0].year;
+          const jump = document.getElementById('milestone-jump');
+          if (jump) jump.value = String(state.selectedYear);
+          renderDynamicPlaybook();
+          renderChart(true);
+          renderInspector();
           renderTable();
         });
       });
