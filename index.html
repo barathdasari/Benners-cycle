@@ -123,6 +123,13 @@
       transition: transform 0.18s ease;
     }
   
+/* Functional navigation controls */
+#milestone-jump{max-width:120px;cursor:pointer}
+#milestone-jump:focus-visible{outline:3px solid rgba(22,124,120,.28);outline-offset:2px}
+.chart-node{cursor:pointer;outline:none}
+.chart-node:focus-visible circle:first-child{stroke:#172b3a;stroke-width:3}
+@media(max-width:640px){#milestone-jump{min-width:88px}.chart-node{cursor:pointer}}
+
 /* Cycle Intelligence visual refresh — original explorer content and interactions retained */
 :root{--ci-ink:#172b3a;--ci-muted:#657580;--ci-paper:#f3f5f4;--ci-line:#dce4e3;--ci-teal:#167c78;--ci-teal-soft:#e7f2f0;--ci-copper:#b87943;--ci-copper-soft:#fbf0e5;--ci-navy:#203847}
 html{scroll-behavior:smooth;scroll-padding-top:22px}
@@ -326,6 +333,11 @@ button:active{transform:translateY(1px)}
           <button data-era="2000-2035" class="era-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all">2000–2035 (Modern)</button>
         </div>
 
+        <!-- Synchronized milestone jump -->
+        <div class="flex items-center gap-2 self-start lg:self-auto">
+          <label for="milestone-jump" class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Jump to year</label>
+          <select id="milestone-jump" aria-label="Select a Benner milestone year" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 min-w-[92px]"></select>
+        </div>
         <!-- Tour & Stepper Controls -->
         <div class="flex items-center gap-2 self-start lg:self-auto">
           <button id="btn-prev" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors">
@@ -855,7 +867,7 @@ button:active{transform:translateY(1px)}
         if (p.year === 1927 || p.year === 1981) labelY = p.y + 23;
 
         html += `
-          <g class="chart-node" data-year="${p.year}" style="opacity: ${isDimmed ? 0.32 : 1};">
+          <g class="chart-node" data-year="${p.year}" role="button" tabindex="0" aria-label="Select ${p.year}, Phase ${p.phase}" aria-pressed="${isSelected}" style="opacity: ${isDimmed ? 0.32 : 1};">
             ${p.isCurrent ? `
               <!-- Pulsing Radar Ring for 2026 -->
               <circle cx="${p.x}" cy="${p.y}" r="12" fill="none" stroke="#4F46E5" stroke-width="2.2" class="pulse-ring" />
@@ -924,8 +936,12 @@ button:active{transform:translateY(1px)}
           zoneEl.textContent = cfg.stripLabel;
           zoneEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border ${cfg.pillClass}`;
           document.getElementById('tt-action').textContent = `Action: ${cfg.shortAction}`;
-          document.getElementById('tt-summary').textContent =
-            state.market === 'india' ? m.india.event : m.us.event;
+          const summary = state.market === 'india'
+            ? '🇮🇳 India: ' + m.india.event
+            : state.market === 'us'
+              ? '🇺🇸 US: ' + m.us.event
+              : '🇺🇸 US: ' + m.us.event + ' | 🇮🇳 India: ' + m.india.event;
+          document.getElementById('tt-summary').textContent = summary;
           tooltip.classList.remove('hidden');
         });
 
@@ -1168,6 +1184,8 @@ button:active{transform:translateY(1px)}
     // =========================================================================
     function selectMilestone(year) {
       state.selectedYear = year;
+      const jump = document.getElementById('milestone-jump');
+      if (jump) jump.value = String(year);
       renderDynamicPlaybook();
       renderChart(false);
       renderInspector();
@@ -1207,9 +1225,12 @@ button:active{transform:translateY(1px)}
       if (!visible.some(m => m.year === state.selectedYear) && visible.length > 0) {
         state.selectedYear = visible[visible.length - 1].year;
       }
+      const jump = document.getElementById('milestone-jump');
+      if (jump) jump.value = String(state.selectedYear);
       renderDynamicPlaybook();
       renderChart(true);
       renderInspector();
+      renderTable();
     }
 
     function stepMilestone(dir) {
@@ -1274,6 +1295,26 @@ button:active{transform:translateY(1px)}
       document.getElementById('table-search').addEventListener('input', (e) => {
         state.searchQuery = e.target.value;
         renderTable();
+      });
+
+      // Build the year selector from the single source-of-truth milestone dataset.
+      const jump = document.getElementById('milestone-jump');
+      jump.innerHTML = MILESTONES.map(m =>
+        '<option value="' + m.year + '">' + m.year + (m.isCurrent ? ' · Now' : m.isFuture ? ' · Forecast' : '') + '</option>'
+      ).join('');
+      jump.value = String(state.selectedYear);
+      jump.addEventListener('change', e => {
+        stopTour();
+        selectMilestone(Number(e.target.value));
+      });
+
+      // Make SVG timeline nodes keyboard-operable as well as touch/click friendly.
+      document.getElementById('benner-svg').addEventListener('keydown', e => {
+        const node = e.target.closest('.chart-node');
+        if (!node || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        stopTour();
+        selectMilestone(Number(node.getAttribute('data-year')));
       });
 
       // Boot with default 2026 checkpoint & Both markets active
